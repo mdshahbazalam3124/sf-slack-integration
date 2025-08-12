@@ -1,0 +1,217 @@
+{
+  "version": "1.0",
+  "description": "Slack Alert Configuration for High-Priority Salesforce Cases",
+  
+  "salesforce": {
+    "api_version": "58.0",
+    "platform_events": {
+      "case_change": "CaseChangeEvent",
+      "case_comment": "CaseCommentEvent"
+    },
+    "soql_queries": {
+      "high_priority_cases": "SELECT Id, CaseNumber, Subject, Priority, Status, Type, OwnerId, Owner.Name, Account.Name, CreatedDate, LastModifiedDate, Description FROM Case WHERE Priority IN ('High', 'Critical') AND Status != 'Closed'",
+      "sla_violations": "SELECT Id, CaseNumber, Subject, Priority, Status, Type, OwnerId, Owner.Name, SLA_Violation_Time__c FROM Case WHERE SLA_Violation_Time__c <= NOW() AND Status != 'Closed'"
+    }
+  },
+  
+  "slack": {
+    "message_templates": {
+      "high_priority_alert": {
+        "icon": "🚨",
+        "title": "High-Priority Case Alert",
+        "color": "#ff0000",
+        "fields": [
+          "case_number",
+          "subject",
+          "priority",
+          "status",
+          "assigned_user",
+          "customer_name",
+          "created_date",
+          "modified_date"
+        ]
+      },
+      "sla_violation_alert": {
+        "icon": "⏰",
+        "title": "SLA Violation Alert",
+        "color": "#ff6600",
+        "fields": [
+          "case_number",
+          "subject",
+          "priority",
+          "status",
+          "assigned_user",
+          "sla_type",
+          "time_remaining",
+          "violation_time"
+        ]
+      }
+    },
+    
+    "channel_mappings": {
+      "tech_support": {
+        "high_priority": "#tech-support-alerts",
+        "critical": "#tech-support-alerts",
+        "sla_violation": "#sla-violations",
+        "escalation": "#escalation-team"
+      },
+      "billing": {
+        "high_priority": "#billing-alerts",
+        "critical": "#billing-alerts",
+        "sla_violation": "#sla-violations",
+        "escalation": "#escalation-team"
+      },
+      "account_management": {
+        "high_priority": "#account-alerts",
+        "critical": "#account-alerts",
+        "sla_violation": "#sla-violations",
+        "escalation": "#escalation-team"
+      },
+      "general": {
+        "high_priority": "#general-alerts",
+        "critical": "#critical-alerts",
+        "sla_violation": "#sla-violations",
+        "escalation": "#escalation-team"
+      }
+    },
+    
+    "escalation_channels": {
+      "team_lead": "#team-leads",
+      "manager": "#managers",
+      "executive": "#executive-alerts",
+      "emergency": "#emergency"
+    }
+  },
+  
+  "alert_rules": {
+    "priority_thresholds": {
+      "high": true,
+      "critical": true,
+      "medium": false,
+      "low": false
+    },
+    
+    "case_types": {
+      "technical_support": {
+        "enabled": true,
+        "channels": ["#tech-support-alerts"],
+        "sla_hours": 4
+      },
+      "billing": {
+        "enabled": true,
+        "channels": ["#billing-alerts"],
+        "sla_hours": 2
+      },
+      "account_management": {
+        "enabled": true,
+        "channels": ["#account-alerts"],
+        "sla_hours": 8
+      },
+      "general": {
+        "enabled": true,
+        "channels": ["#general-alerts"],
+        "sla_hours": 24
+      }
+    },
+    
+    "escalation_schedule": {
+      "team_lead": {
+        "delay_hours": 2,
+        "enabled": true
+      },
+      "manager": {
+        "delay_hours": 4,
+        "enabled": true
+      },
+      "executive": {
+        "delay_hours": 8,
+        "enabled": true
+      }
+    },
+    
+    "sla_monitoring": {
+      "check_interval_minutes": 15,
+      "warning_threshold_percent": 80,
+      "violation_threshold_percent": 100,
+      "enabled": true
+    }
+  },
+  
+  "processing": {
+    "retry_config": {
+      "max_retries": 3,
+      "backoff_seconds": [1, 5, 15],
+      "timeout_seconds": 30
+    },
+    
+    "rate_limiting": {
+      "max_requests_per_minute": 50,
+      "max_requests_per_hour": 1000,
+      "queue_size": 100
+    },
+    
+    "deduplication": {
+      "enabled": true,
+      "window_minutes": 5,
+      "key_fields": ["case_id", "event_type", "timestamp"]
+    }
+  },
+  
+  "monitoring": {
+    "health_checks": {
+      "salesforce_connection": {
+        "enabled": true,
+        "interval_minutes": 5,
+        "timeout_seconds": 10
+      },
+      "slack_api": {
+        "enabled": true,
+        "interval_minutes": 5,
+        "timeout_seconds": 10
+      }
+    },
+    
+    "logging": {
+      "level": "INFO",
+      "format": "json",
+      "retention_days": 30,
+      "include_pii": false
+    },
+    
+    "metrics": {
+      "alert_volume": true,
+      "response_times": true,
+      "error_rates": true,
+      "sla_compliance": true
+    }
+  },
+  
+  "security": {
+    "authentication": {
+      "salesforce_oauth": {
+        "enabled": true,
+        "refresh_token_rotation": true,
+        "token_expiry_hours": 24
+      },
+      "slack_bot": {
+        "enabled": true,
+        "scopes": [
+          "chat:write",
+          "channels:read",
+          "users:read"
+        ]
+      }
+    },
+    
+    "data_protection": {
+      "pii_masking": {
+        "enabled": true,
+        "fields": ["customer_email", "customer_phone", "account_number"]
+      },
+      "audit_logging": {
+        "enabled": true,
+        "retention_days": 90
+      }
+    }
+  }
+}
